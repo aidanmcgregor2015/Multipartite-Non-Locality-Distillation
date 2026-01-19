@@ -38,25 +38,29 @@ Planned / included scenarios:
 ## Wiring generation
 
 ### 1) Generate extremal effects
-To generate the wirings, you must first generate the extremal effects using `gen_wirings`.
 
-For extremal effect generation, this implementation follows the methods described in:  
+To construct the wiring sets, you must first generate the **extremal effects** using `gen_wirings`.
+
+Our extremal-effect generation follows the approach of:  
 [G. Eftaxias, M. Weilenmann, and R. Colbeck, *Multi-system measurements in generalized probabilistic theories and their role in information processing* (arXiv:2209.04474)](https://arxiv.org/pdf/2209.04474)
 
-**Scaling note:** the number of effects grows **exponentially** with the number of copies and (especially) the number of outputs. Because of this, generating the full set can be both **time- and memory-intensive**.
+#### Scaling note
+The number of effects grows very rapidly with the number of copies `n` and the number of outputs `n_O`. As a result, generating the full set can be **time- and memory-intensive**. For this reason, this repository provides **selected effect sets** rather than the full set for all parameter choices.
 
-For this reason, we only provide selected effect sets (as used in the paper) rather than the full set for all parameter choices.
+#### Effects vs. wirings (important distinction)
+It is important to distinguish between **effects** and **wirings**:
 
-### 2) Compute optimal wirings
-After effects are generated, the optimization step used to search for optimal wirings is **\(O(N^3)\)** in the bipartite case, where `N` is the number of candidate wirings.
+- Extremal effects \(e_i\) describe possible measurement outcomes \(\{a_i, b_j\}\) that can arise from a protocol.
+- The number of **wirings** is **equal** to the number of extremal effects when `n_O = 2`, but is typically **larger** when `n_O > 2` (since multiple distinct wirings can correspond to the same underlying effect structure).
+- Not every extremal effect corresponds to a valid wiring. For completeness, our generation step outputs **both wirings and non-wirings**, and the subsequent processing step selects the valid wirings.
 
-As a reference point:
-- For the **3-copy** case, `N = 26,838` wirings  
-- Typical runtime is **~1 day** (hardware dependent)
+#### Required input: extremal points of the non-signalling polytope
+To run `gen_wirings`, you must provide the **extremal points of the non-signalling polytope** for the scenario of interest.
 
-If you are interested in larger scenarios (with many more wirings), you will likely need to:
-- **filter** the wiring set before optimization, or
-- restrict attention to a subset of effects/wirings relevant to your task.
+Example (`n_I = n_O = 2`):
+- **8 PR boxes**
+- **16 local deterministic boxes**
+
 
 ---
 
