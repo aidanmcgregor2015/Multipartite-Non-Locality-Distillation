@@ -55,11 +55,16 @@ It is important to distinguish between **effects** and **wirings**:
 - Not every extremal effect corresponds to a valid wiring. For completeness, our generation step outputs **both wirings and non-wirings**, and the subsequent processing step selects the valid wirings.
 
 #### Required input: extremal points of the non-signalling polytope
+
 To run `gen_wirings`, you must provide the **extremal points of the non-signalling polytope** for the scenario of interest.
 
-Example (`n_I = n_O = 2`):
-- **8 PR boxes**
-- **16 local deterministic boxes**
+This repository currently includes implementations of the PR-box (non-local) extremal points for the following parameter families:
+
+- `n_I = 2`, `n_O ∈ ℕ`
+- `n_I ∈ ℕ`, `n_O = 2`
+- `n_I = n_O = 3`
+
+If your target scenario is **not** covered by one of the cases above, you will need to compute the corresponding extremal non-signalling points (e.g., the appropriate generalized PR boxes) and provide them as input to `gen_wirings`.
 
 
 ---
