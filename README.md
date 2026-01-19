@@ -14,8 +14,8 @@ The goal is to generate the relevant wiring sets for a chosen scenario and use t
 
 Install the following Python packages:
 
-- **Numba** — see documentation: [numba.readthedocs.io](https://numba.readthedocs.io/en/stable/user/installing.html)  
-- **NumPy** — see documentation: [numpy.org](https://numpy.org/install/)
+- **Numba** — [see documentation](https://numba.readthedocs.io/en/stable/user/installing.html)  
+- **NumPy** — [see documentation](https://numpy.org/install/)
 
 ---
 
@@ -41,8 +41,7 @@ Planned / included scenarios:
 To generate the wirings, you must first generate the extremal effects using `gen_wirings`.
 
 For extremal effect generation, this implementation follows the methods described in:  
-G. Eftaxias, M. Weilenmann, and R. Colbeck, *Multi-system measurements in generalized probabilistic theories and their role in information processing* (arXiv:2209.04474).  
-Direct link: [arXiv:2209.04474 (PDF)](https://arxiv.org/pdf/2209.04474)
+[G. Eftaxias, M. Weilenmann, and R. Colbeck, *Multi-system measurements in generalized probabilistic theories and their role in information processing* (arXiv:2209.04474)](https://arxiv.org/pdf/2209.04474)
 
 **Scaling note:** the number of effects grows **exponentially** with the number of copies and (especially) the number of outputs. Because of this, generating the full set can be both **time- and memory-intensive**.
 
