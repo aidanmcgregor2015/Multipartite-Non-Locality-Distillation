@@ -146,9 +146,9 @@ extremal_effects = effects_generator.get_extremal_effects(
 
 The `which` argument selects the effect pool:
 
-* `"all"`: one representative for every operationally distinct effect;
-* `"wiring"`: only effects admitting a valid wiring representation;
-* `"nonwiring"`: only effects that do not admit a wiring representation.
+* `"all"`: generates the complete set of extremal effects;
+* `"wiring"`: generates only the extremal effects that admit a wiring representation;
+* `"nonwiring"`: generates only the extremal effects that do not admit a wiring representation.
 
 For wiring generation, the usual choice is:
 
