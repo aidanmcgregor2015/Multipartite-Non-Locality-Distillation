@@ -104,8 +104,6 @@ The flattened index follows the interleaved ordering
 
 where `K = n_copies`.
 
-The result is always returned, including when it is also saved to a file.
-
 ### Save the identity effects
 
 An explicit save path can be provided:
