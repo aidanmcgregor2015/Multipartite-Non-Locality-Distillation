@@ -180,7 +180,6 @@ extremal_effects = effects_generator.get_extremal_effects(
 )
 ```
 
-When no identity effects are supplied, the program informs the user that a fresh identity-effect enumeration will be performed.
 
 ### Returned array
 
