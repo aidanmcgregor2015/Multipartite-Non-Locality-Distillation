@@ -52,21 +52,6 @@ The parameters are:
 * `n_copies`: number of copies combined by the wiring;
 * `verbose`: whether to display detailed generation progress.
 
-The number of nonzero entries in every identity effect is fixed internally to
-
-```python
-n_O ** n_copies
-```
-
-and does not need to be specified by the user.
-
-The generator also automatically:
-
-* orders constant-input identities first;
-* prefers constant-input representatives of equivalent effects;
-* prints the final numbers of identities and effects;
-* prints the path whenever an array is saved.
-
 Create the generator with:
 
 ```python
