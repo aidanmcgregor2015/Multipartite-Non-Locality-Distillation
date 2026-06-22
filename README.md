@@ -214,8 +214,6 @@ extremal_effects = effects_generator.get_extremal_effects(
 )
 ```
 
-The array is both saved and returned.
-
 ---
 
 ## 4. Configure the wiring-generation problem
