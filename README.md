@@ -150,12 +150,6 @@ The `which` argument selects the effect pool:
 * `"wiring"`: generates only the extremal effects that admit a wiring representation;
 * `"nonwiring"`: generates only the extremal effects that do not admit a wiring representation.
 
-For wiring generation, the usual choice is:
-
-```python
-which="wiring"
-```
-
 ### Accepted identity-effect inputs
 
 The `id_effects` argument can be supplied in three forms.
