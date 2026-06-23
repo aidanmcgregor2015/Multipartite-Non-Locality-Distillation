@@ -7,12 +7,14 @@ The generation process is divided into two stages:
 
 The main parameters are:
 
-* `n_I`: number of inputs of each copy of the original distribution;
-* `n_O`: number of outputs of each copy of the original distribution;
-* `n_copies`: number of copies used by the wiring;
-* `n_O_wir`: number of outputs of the final wiring.
+- `n_I`: number of inputs of each copy of the original distribution;
+- `n_O`: number of outputs of each copy of the original distribution;
+- `n_copies`: number of copies used by the wiring;
+- `n_O_wir`: number of outputs of the final wiring.
 
-Each generated library element represents one individual wiring. Global inputs are not included at this stage. For example, in a later CHSH search, different elements of the library are selected for Alice's two inputs and Bob's two inputs.
+Each generated library element represents one individual wiring. Global inputs are not included at this stage.
+
+For example, in a later CHSH search, different elements of the library are selected for Alice's two inputs and Bob's two inputs.
 
 ### Additional requirement: MOSEK Fusion
 
@@ -47,10 +49,10 @@ effects_cfg = EffectsConfig(
 
 The parameters are:
 
-* `n_I`: number of inputs of each original box;
-* `n_O`: number of outputs of each original box;
-* `n_copies`: number of copies combined by the wiring;
-* `verbose`: whether to display detailed generation progress.
+- `n_I`: number of inputs of each original box;
+- `n_O`: number of outputs of each original box;
+- `n_copies`: number of copies combined by the wiring;
+- `verbose`: whether to display detailed generation progress.
 
 Create the generator with:
 
@@ -110,7 +112,7 @@ An explicit save path can be provided:
 
 ```python
 id_effects = effects_generator.get_id_effects(
-    save_to="generated/id_effects_2_2_3.pkl"
+    save_to="generated/id_effects_2_2_3.pkl",
 )
 ```
 
@@ -146,9 +148,9 @@ extremal_effects = effects_generator.get_extremal_effects(
 
 The `which` argument selects the effect pool:
 
-* `"all"`: generates the complete set of extremal effects;
-* `"wiring"`: generates only the extremal effects that admit a wiring representation;
-* `"nonwiring"`: generates only the extremal effects that do not admit a wiring representation.
+- `"all"`: generates the complete set of extremal effects;
+- `"wiring"`: generates only the extremal effects that admit a wiring representation;
+- `"nonwiring"`: generates only the extremal effects that do not admit a wiring representation.
 
 ### Accepted identity-effect inputs
 
@@ -180,6 +182,7 @@ extremal_effects = effects_generator.get_extremal_effects(
 )
 ```
 
+When `id_effects` is omitted, the identity effects are freshly generated before the extremal effects are constructed.
 
 ### Returned array
 
@@ -239,12 +242,12 @@ wiring_cfg = WiringConfig(
 
 The parameters are:
 
-* `n_I_effects`: number of inputs of the original boxes;
-* `n_O_effects`: number of outputs of the original boxes;
-* `n_copies`: number of copies used by each wiring;
-* `n_O_wir`: number of outputs of the generated wiring;
-* `effects_which`: type of effect pool supplied to the generator;
-* `save_to`: optional path at which the complete wiring library is saved.
+- `n_I_effects`: number of inputs of the original boxes;
+- `n_O_effects`: number of outputs of the original boxes;
+- `n_copies`: number of copies used by each wiring;
+- `n_O_wir`: number of outputs of the generated wiring;
+- `effects_which`: type of effect pool supplied to the generator;
+- `save_to`: optional path at which the complete wiring library is saved.
 
 The value of `effects_which` should match the value used when generating `extremal_effects`.
 
@@ -292,7 +295,7 @@ The `run` method performs two steps:
 The final output effect is constructed as the remainder
 
 ```text
-identity - sum(other output effects).
+identity - sum(other output effects)
 ```
 
 For more than two wiring outputs, all distinct orderings of the explicitly selected output effects are included.
@@ -314,8 +317,8 @@ The returned array has shape
 
 There are:
 
-* `n_copies` internal-input axes;
-* followed by `n_copies` internal-output axes.
+- `n_copies` internal-input axes;
+- followed by `n_copies` internal-output axes.
 
 Equivalently, one wiring is indexed as
 
@@ -356,7 +359,7 @@ the returned shape is
 The axes are
 
 ```text
-(wiring, output, x1, x2, x3, a1, a2, a3).
+(wiring, output, x1, x2, x3, a1, a2, a3)
 ```
 
 Typical terminal output is:
@@ -372,7 +375,7 @@ If `save_to=None`, the wiring tensor is returned without being saved.
 
 ---
 
-## 6. Complete step-by-step example
+## 6. Complete wiring-generation example
 
 The following example generates all binary-output wirings for three copies of a two-input, two-output box:
 
@@ -441,9 +444,9 @@ print("Wiring library shape:", wirings.shape)
 
 ---
 
-## 7. One-call generation
+## 7. One-call wiring generation
 
-The two stages can also be run with the high-level helper:
+The two generation stages can also be run with the high-level helper:
 
 ```python
 from effects_generation import EffectsConfig
@@ -487,7 +490,7 @@ This helper:
 
 ---
 
-## 8. Loading a previously generated wiring library
+## 8. Loading a generated wiring library
 
 The generated files use Python's pickle format.
 
@@ -504,12 +507,1053 @@ Only load pickle files from trusted sources, since pickle files can execute arbi
 
 ---
 
-## Generation notes
+# Generating input distributions
 
-* Effect and wiring counts grow very rapidly with `n_O` and `n_copies`.
-* Identity effects are freshly recomputed whenever `get_id_effects()` is called.
-* To avoid repeating identity generation, save the identity array and pass its path to `get_extremal_effects()`.
-* For `n_O_wir = 2`, each selected extremal effect produces one binary-output wiring.
-* For `n_O_wir > 2`, several compatible effects are combined, and all distinct output-label orderings are retained.
-* Each returned library element is one wiring and has no global-input axis.
-* Global input settings are assigned later by selecting different wiring-library elements for the different inputs of Alice and Bob.
+The functions in `distribution_generation.py` return conditional probability distributions in the ordering
+
+```text
+P[a, b, x, y] = P(a,b|x,y)
+```
+
+Each returned distribution is normalized separately for every input pair `(x,y)`.
+
+---
+
+## 9. Two-input, multi-output distributions
+
+Import the main functions with:
+
+```python
+from distribution_generation import (
+    pr_box_2in_dout,
+    white_noise_2in_dout,
+    correlated_noise_2in_dout,
+)
+```
+
+### Generalized PR box
+
+Generate a generalized PR box with:
+
+```python
+P_pr = pr_box_2in_dout(
+    d=3,
+    alpha=0,
+    beta=0,
+    gamma=0,
+)
+```
+
+The distribution satisfies
+
+```text
+(a + b) mod d
+=
+x*y + alpha*x + beta*y + gamma mod d
+```
+
+and has shape
+
+```text
+(d, d, 2, 2)
+```
+
+The parameters `alpha`, `beta`, and `gamma` select different locally equivalent generalized PR boxes.
+
+### White noise
+
+```python
+P_white = white_noise_2in_dout(d=3)
+```
+
+The returned distribution satisfies
+
+```text
+P(a,b|x,y) = 1 / d^2
+```
+
+for every value of `a`, `b`, `x`, and `y`.
+
+### Correlated noise
+
+```python
+P_correlated = correlated_noise_2in_dout(d=3)
+```
+
+This distribution satisfies
+
+```text
+P(a,b|x,y) = 1/d if a=b
+```
+
+and is zero otherwise.
+
+### Noisy generalized PR box
+
+A noisy generalized PR box can be constructed as:
+
+```python
+visibility = 0.8
+
+P = (
+    visibility * P_pr
+    + (1.0 - visibility) * P_white
+)
+```
+
+For numerical searches, the result can be converted to a contiguous `float32` array:
+
+```python
+import numpy as np
+
+P = np.ascontiguousarray(P.astype(np.float32))
+```
+
+---
+
+## 10. Multi-input, binary-output distributions
+
+Import the binary-output functions with:
+
+```python
+from distribution_generation import (
+    pr_box_din_2out,
+    white_noise_din_2out,
+    correlated_noise_din_2out,
+)
+```
+
+### Functional PR-like box
+
+Generate a functional XOR box with:
+
+```python
+P_pr = pr_box_din_2out(
+    d_inputs=3,
+    f="xy_mod2",
+)
+```
+
+It satisfies
+
+```text
+a xor b = f(x,y)
+```
+
+and has shape
+
+```text
+(2, 2, d_inputs, d_inputs)
+```
+
+The function `f` can be supplied in three forms:
+
+- `"xy_mod2"`, which uses `f(x,y) = (x*y) mod 2`;
+- a Python callable returning `0` or `1`;
+- a binary NumPy array with shape `(d_inputs,d_inputs)`.
+
+For example:
+
+```python
+import numpy as np
+
+relation = np.zeros((3, 3), dtype=int)
+relation[0, 2] = 1
+
+P_chain = pr_box_din_2out(
+    d_inputs=3,
+    f=relation,
+)
+```
+
+### White noise
+
+```python
+P_white = white_noise_din_2out(
+    d_inputs=3,
+)
+```
+
+### Correlated noise
+
+```python
+P_correlated = correlated_noise_din_2out(
+    d_inputs=3,
+)
+```
+
+---
+
+# Building and applying multi-copy distributions
+
+## 11. Build the grouped multi-copy distribution
+
+The function `build_multi_copy_Q_grouped` in `Distribution_distillation.py` constructs the product of the distributions used by a multi-copy wiring.
+
+Import it with:
+
+```python
+from Distribution_distillation import build_multi_copy_Q_grouped
+```
+
+For `K` identical copies of one distribution `P`, use:
+
+```python
+K = 2
+
+Q = build_multi_copy_Q_grouped(
+    n_copies=K,
+    base=P,
+    identical=True,
+)
+```
+
+The returned tensor uses the grouped ordering
+
+```text
+Q[
+    a1, ..., aK,
+    b1, ..., bK,
+    x1, ..., xK,
+    y1, ..., yK
+]
+```
+
+If
+
+```text
+P.shape = (n_O, n_O, n_I, n_I)
+```
+
+then `Q` contains:
+
+- `K` Alice-output axes;
+- `K` Bob-output axes;
+- `K` Alice-input axes;
+- `K` Bob-input axes.
+
+Different distributions can be used for the different copies:
+
+```python
+Q = build_multi_copy_Q_grouped(
+    n_copies=2,
+    base=[P_first, P_second],
+    identical=False,
+)
+```
+
+All supplied distributions must have the same shape.
+
+---
+
+## 12. Pack selected wirings
+
+A generated library contains individual wirings. It does not directly contain complete Bell-test strategies.
+
+Different wiring-library elements must therefore be selected for each global input of Alice and Bob.
+
+For two global inputs per party, use:
+
+```python
+from Distribution_distillation import pack_wirings_vector
+```
+
+Then select the four required wirings:
+
+```python
+wiring_bundle = pack_wirings_vector(
+    wirings,
+    alice_indices=[alice_x0, alice_x1],
+    bob_indices=[bob_y0, bob_y1],
+)
+```
+
+The resulting array is ordered as
+
+```text
+[
+    Alice wiring for x=0,
+    Alice wiring for x=1,
+    Bob wiring for y=0,
+    Bob wiring for y=1
+]
+```
+
+This helper assumes that Alice and Bob each have exactly two global inputs.
+
+---
+
+## 13. Construct an explicit distilled distribution
+
+Import the direct distillation function with:
+
+```python
+from Distribution_distillation import distill_to_P_grouped
+```
+
+Apply the selected wirings to the grouped multi-copy distribution:
+
+```python
+P_distilled = distill_to_P_grouped(
+    Q,
+    wiring_bundle,
+    normalize=True,
+)
+```
+
+The returned distribution has shape
+
+```text
+(n_O_wir, n_O_wir, 2, 2)
+```
+
+and is indexed as
+
+```text
+P_distilled[a, b, x, y]
+```
+
+When `normalize=True`, each input slice is divided by its total mass.
+
+A zero-mass input slice raises an error.
+
+### Complete direct-distillation example
+
+```python
+from Distribution_distillation import (
+    build_multi_copy_Q_grouped,
+    pack_wirings_vector,
+    distill_to_P_grouped,
+)
+
+
+Q = build_multi_copy_Q_grouped(
+    n_copies=n_copies,
+    base=P,
+    identical=True,
+)
+
+wiring_bundle = pack_wirings_vector(
+    wirings,
+    alice_indices=[alice_x0, alice_x1],
+    bob_indices=[bob_y0, bob_y1],
+)
+
+P_distilled = distill_to_P_grouped(
+    Q,
+    wiring_bundle,
+    normalize=True,
+)
+
+print("Distilled distribution shape:", P_distilled.shape)
+```
+
+---
+
+# Searching over the complete wiring library
+
+## 14. Construct the correlator matrices
+
+The main search function in `Nonlocality_distillation.py` is:
+
+```python
+from Nonlocality_distillation import get_correlator_matrices
+```
+
+Call it with the grouped multi-copy distribution and the complete wiring library:
+
+```python
+corr = get_correlator_matrices(
+    Q,
+    wirings,
+)
+```
+
+The function evaluates every ordered pair of wirings:
+
+- one wiring is used by Alice;
+- one wiring is used by Bob.
+
+### Binary-output wirings
+
+If `n_O_wir == 2`, the function returns one matrix:
+
+```python
+E = get_correlator_matrices(
+    Q,
+    wirings,
+)
+```
+
+Its shape is
+
+```text
+(N_wirings, N_wirings)
+```
+
+and its entries are binary correlators:
+
+```text
+E[i,j]
+=
+sum_{a,b} (-1)^(a+b) P_{i,j}(a,b)
+```
+
+where wiring `i` is used by Alice and wiring `j` is used by Bob.
+
+### Multi-output wirings
+
+If `n_O_wir > 2`, the function returns two matrices:
+
+```python
+S_plus, S_minus = get_correlator_matrices(
+    Q,
+    wirings,
+)
+```
+
+Both matrices have shape
+
+```text
+(N_wirings, N_wirings)
+```
+
+They contain the weighted output relations used in the CGLMP expression.
+
+The standard CGLMP weights are
+
+```text
+w_k = 1 - 2k/(d-1)
+```
+
+with
+
+```text
+k = 0, ..., floor(d/2)-1
+```
+
+The contractions are normalized separately for every pair of wirings.
+
+If a wiring pair produces zero total mass, its correlator value is set to zero.
+
+### Memory requirement
+
+The correlator matrices contain
+
+```text
+N_wirings^2
+```
+
+entries.
+
+The wiring count should therefore remain small enough that one or two square matrices of this size fit in memory.
+
+---
+
+## 15. Optimize the CHSH value
+
+Import the CHSH optimization functions with:
+
+```python
+from Nonlocality_distillation import (
+    chsh_max_value,
+    chsh_all_maximizers,
+)
+```
+
+First construct the correlator matrix:
+
+```python
+E = get_correlator_matrices(
+    Q,
+    wirings,
+)
+```
+
+Return only the maximal CHSH value with:
+
+```python
+best_value = chsh_max_value(
+    E,
+    tol=0.0,
+)
+```
+
+Return the maximal value and every maximizing wiring combination with:
+
+```python
+best_value, combinations = chsh_all_maximizers(
+    E,
+    tol=0.0,
+)
+```
+
+Each row of `combinations` is ordered as
+
+```text
+[A0, A1, B0, B1]
+```
+
+where each entry is an index in the generated wiring library.
+
+The optimized expression is
+
+```text
+E(A0,B0)
++ E(A0,B1)
++ E(A1,B0)
+- E(A1,B1)
+```
+
+Example:
+
+```python
+E = get_correlator_matrices(
+    Q,
+    wirings,
+)
+
+best_value, combinations = chsh_all_maximizers(
+    E,
+    tol=0.0,
+)
+
+print("Maximal CHSH value:", float(best_value))
+print("Number of maximizers:", combinations.shape[0])
+
+if combinations.shape[0] > 0:
+    print(
+        "First strategy [A0,A1,B0,B1]:",
+        combinations[0],
+    )
+```
+
+---
+
+## 16. Optimize the CGLMP value
+
+Import the CGLMP optimization functions with:
+
+```python
+from Nonlocality_distillation import (
+    cglmp_max_value,
+    cglmp_all_maximizers,
+)
+```
+
+First construct the two CGLMP matrices:
+
+```python
+S_plus, S_minus = get_correlator_matrices(
+    Q,
+    wirings,
+)
+```
+
+Return only the maximal value with:
+
+```python
+best_value = cglmp_max_value(
+    S_plus,
+    S_minus,
+    tol=0.0,
+)
+```
+
+Return the maximal value and every maximizing wiring combination with:
+
+```python
+best_value, combinations = cglmp_all_maximizers(
+    S_plus,
+    S_minus,
+    tol=0.0,
+)
+```
+
+Each row of `combinations` is ordered as
+
+```text
+[X1, X2, Y1, Y2]
+```
+
+where:
+
+- `X1` selects Alice's wiring for her first input;
+- `X2` selects Alice's wiring for her second input;
+- `Y1` selects Bob's wiring for his first input;
+- `Y2` selects Bob's wiring for his second input.
+
+The optimized standard CGLMP split is
+
+```text
+max_X1 [
+    S_plus(X1,Y1)
+    + S_minus(X1,Y2)
+]
++
+max_X2 [
+    -S_plus(X2,Y1)
+    + S_plus(X2,Y2)
+]
+```
+
+Example:
+
+```python
+S_plus, S_minus = get_correlator_matrices(
+    Q,
+    wirings,
+)
+
+best_value, combinations = cglmp_all_maximizers(
+    S_plus,
+    S_minus,
+    tol=0.0,
+)
+
+print("Maximal CGLMP value:", float(best_value))
+print("Number of maximizers:", combinations.shape[0])
+
+if combinations.shape[0] > 0:
+    print(
+        "First strategy [X1,X2,Y1,Y2]:",
+        combinations[0],
+    )
+```
+
+---
+
+## 17. Use the automatic Bell-search dispatcher
+
+The function `all_best_wirings` selects the appropriate optimization routine from the number of outputs of the generated wirings.
+
+Import it with:
+
+```python
+from Nonlocality_distillation import all_best_wirings
+```
+
+Then call:
+
+```python
+best_value, combinations = all_best_wirings(
+    corr,
+    wirings,
+    tol=0.0,
+)
+```
+
+The dispatcher uses:
+
+- CHSH when `wirings.shape[1] == 2`;
+- CGLMP when `wirings.shape[1] > 2`.
+
+For binary-output wirings, `corr` must be the matrix `E`.
+
+For multi-output wirings, `corr` must be the tuple
+
+```python
+(S_plus, S_minus)
+```
+
+returned by `get_correlator_matrices`.
+
+---
+
+# Evaluating Bell inequalities
+
+## 18. Evaluate a Bell expression on an explicit distribution
+
+The function `bell_value` evaluates a Bell inequality directly from a normalized distribution.
+
+Import it with:
+
+```python
+from Nonlocality_distillation import bell_value
+```
+
+Its input must have shape
+
+```text
+P.shape = (d_A, d_B, m_A, m_B)
+```
+
+where:
+
+- `d_A` and `d_B` are the output dimensions;
+- `m_A` and `m_B` are the numbers of inputs.
+
+The supported inequality names are:
+
+- `"chsh"`;
+- `"chain"`;
+- `"cglmp"`;
+- `"auto"`.
+
+Using an explicit inequality name is recommended.
+
+### CHSH
+
+```python
+result = bell_value(
+    P,
+    which="chsh",
+)
+```
+
+CHSH expects
+
+```text
+P.shape = (2, 2, 2, 2)
+```
+
+### Chained Bell inequality
+
+```python
+result = bell_value(
+    P,
+    which="chain",
+)
+```
+
+The chained inequality requires binary outputs and the same number of inputs for Alice and Bob.
+
+### CGLMP
+
+```python
+result = bell_value(
+    P,
+    which="cglmp",
+)
+```
+
+CGLMP requires two inputs per party and equal output dimensions.
+
+### Returned dictionary
+
+The function returns a dictionary containing:
+
+```python
+{
+    "type": "chsh",
+    "value": 3.2,
+    "bounds": {
+        "local_bound": 2.0,
+        "quantum_bound": 2.828427...,
+        "nonsignaling_bound": 4.0,
+    },
+    "violates_local": True,
+}
+```
+
+Example:
+
+```python
+result = bell_value(
+    P_distilled,
+    which="chsh",
+)
+
+print("Bell value:", result["value"])
+print(
+    "Local bound:",
+    result["bounds"]["local_bound"],
+)
+print(
+    "Violates local bound:",
+    result["violates_local"],
+)
+```
+
+For CGLMP, the general dimension-dependent quantum maximum is not inserted automatically.
+
+---
+
+# Complete examples
+
+## 19. Complete CHSH distillation search
+
+The following example starts from a noisy PR box, constructs the multi-copy distribution, and searches over the complete generated wiring library.
+
+The variable `wirings` must contain a library generated for the same values of `n_I`, `n_O`, `n_copies`, and `n_O_wir`.
+
+```python
+import numpy as np
+
+from distribution_generation import (
+    pr_box_2in_dout,
+    white_noise_2in_dout,
+)
+from Distribution_distillation import (
+    build_multi_copy_Q_grouped,
+)
+from Nonlocality_distillation import (
+    bell_value,
+    get_correlator_matrices,
+    chsh_all_maximizers,
+)
+
+
+# ------------------------------------------------------------
+# Initial distribution
+# ------------------------------------------------------------
+
+visibility = 0.8
+
+P_pr = pr_box_2in_dout(2)
+P_white = white_noise_2in_dout(2)
+
+P = np.ascontiguousarray(
+    (
+        visibility * P_pr
+        + (1.0 - visibility) * P_white
+    ).astype(np.float32)
+)
+
+original = bell_value(
+    P,
+    which="chsh",
+)
+
+print(
+    "Original CHSH value:",
+    original["value"],
+)
+
+
+# ------------------------------------------------------------
+# Multi-copy distribution
+# ------------------------------------------------------------
+
+Q = build_multi_copy_Q_grouped(
+    n_copies=n_copies,
+    base=P,
+    identical=True,
+)
+
+
+# ------------------------------------------------------------
+# Search over all generated wirings
+# ------------------------------------------------------------
+
+E = get_correlator_matrices(
+    Q,
+    wirings,
+)
+
+best_value, combinations = chsh_all_maximizers(
+    E,
+    tol=0.0,
+)
+
+print(
+    "Best distilled CHSH:",
+    float(best_value),
+)
+print(
+    "Number of optimal strategies:",
+    combinations.shape[0],
+)
+
+if combinations.shape[0] > 0:
+    print(
+        "First optimal strategy:",
+        combinations[0],
+    )
+```
+
+---
+
+## 20. Complete CGLMP distillation search
+
+The following example searches over three-output wirings.
+
+```python
+import numpy as np
+
+from distribution_generation import (
+    pr_box_2in_dout,
+    white_noise_2in_dout,
+)
+from Distribution_distillation import (
+    build_multi_copy_Q_grouped,
+)
+from Nonlocality_distillation import (
+    bell_value,
+    get_correlator_matrices,
+    cglmp_all_maximizers,
+)
+
+
+# ------------------------------------------------------------
+# Initial distribution
+# ------------------------------------------------------------
+
+d = 3
+visibility = 0.8
+
+P_pr = pr_box_2in_dout(d)
+P_white = white_noise_2in_dout(d)
+
+P = np.ascontiguousarray(
+    (
+        visibility * P_pr
+        + (1.0 - visibility) * P_white
+    ).astype(np.float32)
+)
+
+original = bell_value(
+    P,
+    which="cglmp",
+)
+
+print(
+    "Original CGLMP value:",
+    original["value"],
+)
+
+
+# ------------------------------------------------------------
+# Multi-copy distribution
+# ------------------------------------------------------------
+
+Q = build_multi_copy_Q_grouped(
+    n_copies=n_copies,
+    base=P,
+    identical=True,
+)
+
+
+# ------------------------------------------------------------
+# Search over all generated wirings
+# ------------------------------------------------------------
+
+S_plus, S_minus = get_correlator_matrices(
+    Q,
+    wirings,
+)
+
+best_value, combinations = cglmp_all_maximizers(
+    S_plus,
+    S_minus,
+    tol=0.0,
+)
+
+print(
+    "Best distilled CGLMP value:",
+    float(best_value),
+)
+print(
+    "Number of optimal strategies:",
+    combinations.shape[0],
+)
+
+if combinations.shape[0] > 0:
+    print(
+        "First optimal strategy:",
+        combinations[0],
+    )
+```
+
+---
+
+# Sanity checks
+
+## 21. Run the Bell-value sanity checks
+
+The file `test_file.py` checks that the generated wiring library contains copy-selection identity wirings and that the optimized Bell value is never below the original value.
+
+Run it with:
+
+```bash
+python test_file.py
+```
+
+The default low-complexity checks are:
+
+- CHSH with one and two copies;
+- CGLMP with three outputs and one copy;
+- the three-input chained Bell inequality with one copy.
+
+For every scenario, the script:
+
+1. generates the identity effects;
+2. generates the extremal wiring effects;
+3. generates the complete wiring library;
+4. locates one copy-selection wiring for each global input;
+5. constructs the multi-copy distribution;
+6. evaluates the original Bell value;
+7. evaluates the value obtained with the identity wirings;
+8. searches for the best value over the complete wiring library;
+9. raises an error if the identity or optimized value is below the original value.
+
+A successful summary has the form:
+
+```text
+inequality           K    wirings         original         identity             best     status
+CHSH                 1          6        3.1999999       3.19999981       3.19999981       PASS
+CHSH                 2         82        3.1999999       3.20000005       3.20000005       PASS
+CGLMP d=3            1         50        3.2000001       3.20000005       3.20000005       PASS
+Chained N=3          1          8        4.7999998       4.79999971       4.79999971       PASS
+```
+
+Small differences in the final digits come from the use of `float32` in the correlator matrices.
+
+The tested scenarios should remain small because `get_correlator_matrices` constructs arrays whose size scales as
+
+```text
+N_wirings^2
+```
+
+---
+
+# Workflow summary
+
+The complete workflow is:
+
+```text
+single-copy distribution P
+        |
+        v
+build_multi_copy_Q_grouped
+        |
+        v
+multi-copy distribution Q
+        |
+        +--------------------------------+
+        |                                |
+        v                                v
+select specific wirings          use complete wiring library
+        |                                |
+        v                                v
+pack_wirings_vector              get_correlator_matrices
+        |                                |
+        v                                v
+distill_to_P_grouped        CHSH or CGLMP optimization
+        |                                |
+        v                                v
+explicit distilled P          maximal Bell value
+        |
+        v
+bell_value
+```
+
+The direct contraction path is useful when a specific protocol is already known.
+
+The correlator-matrix path is useful when searching over the complete generated wiring library.
+
+---
+
+## Generation and search notes
+
+- Effect and wiring counts grow rapidly with `n_O` and `n_copies`.
+- Identity effects are freshly recomputed whenever `get_id_effects()` is called.
+- Save the identity effects to avoid repeating their generation.
+- Each element of the generated library represents one individual wiring.
+- Global Bell-test inputs are assigned later by selecting different elements of the wiring library.
+- For `n_O_wir=2`, the search uses the CHSH correlator matrix.
+- For `n_O_wir>2`, the search uses the weighted CGLMP coefficient matrices.
+- The identity wiring should always allow the optimized Bell value to be at least as large as the original value.
+- Small numerical differences around the identity value can occur because the correlator matrices use `float32`.
+- Restart the Python process after modifying Numba-compiled functions to ensure that the new implementation is loaded.
+
