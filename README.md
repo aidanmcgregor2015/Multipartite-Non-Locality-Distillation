@@ -910,21 +910,3 @@ plot_communication_complexity_region(
 )
 ```
 
----
-
-# 17. Run the sanity checks
-
-Use the updated test file:
-
-```bash
-python test_file_updated.py
-```
-
-The test:
-
-1. generates actual effects and wirings;
-2. locates copy-selection wirings;
-3. confirms that those wirings reproduce the original Bell value;
-4. confirms that the optimized Bell value is not smaller than the original one.
-
-Keep the test scenarios small because the pairwise correlator matrices scale quadratically with the number of wirings.
