@@ -1557,3 +1557,285 @@ The correlator-matrix path is useful when searching over the complete generated 
 - Small numerical differences around the identity value can occur because the correlator matrices use `float32`.
 - Restart the Python process after modifying Numba-compiled functions to ensure that the new implementation is loaded.
 
+
+
+
+
+# Generating and distilling nonlocal boxes
+
+The code is split into six stages:
+
+1. generate identity and extremal effects;
+2. combine them into individual wirings;
+3. generate a single-copy distribution;
+4. build and distil a multi-copy distribution;
+5. search or iterate over wiring sets;
+6. scan and plot distillation and communication-complexity regions.
+
+> Effect generation requires MOSEK Fusion and a valid MOSEK licence.
+
+## 1. Generate identity effects, extremal effects, and wirings
+
+```python
+from effects_generation import EffectsConfig, EffectsGenerator
+from wirings_generation import WiringConfig, WiringGenerator
+
+n_I = 2
+n_O = 2
+n_copies = 3
+n_O_wir = 2
+
+# Identity and extremal effects
+eg = EffectsGenerator(
+    EffectsConfig(
+        n_I=n_I,
+        n_O=n_O,
+        n_copies=n_copies,
+        verbose=True,
+    )
+)
+
+id_effects = eg.get_id_effects(
+    save_to="generated/id_effects.pkl",
+)
+
+ext_effects = eg.get_extremal_effects(
+    id_effects=id_effects,       # array, pickle path, or omit to recompute
+    which="wiring",              # "all", "wiring", or "nonwiring"
+    save_to="generated/ext_effects.pkl",
+)
+
+# Complete wiring library
+wg = WiringGenerator(
+    WiringConfig(
+        n_I_effects=n_I,
+        n_O_effects=n_O,
+        n_copies=n_copies,
+        n_O_wir=n_O_wir,
+        effects_which="wiring",
+        save_to="generated/wirings.pkl",
+    )
+)
+
+wirings = wg.run(id_effects, ext_effects)
+```
+
+Each library element is one wiring,
+
+```text
+W[output, x1, ..., xK, a1, ..., aK],
+```
+
+not a complete Bell strategy. For CHSH, four library elements are later selected as `[A0, A1, B0, B1]`.
+
+## 2. Generate a distribution
+
+All functions in `distribution_generation.py` return
+
+```text
+P[a,b,x,y] = P(a,b|x,y).
+```
+
+Example: noisy binary PR box.
+
+```python
+import numpy as np
+from distribution_generation import pr_box_2in_dout, white_noise_2in_dout
+
+v = 0.8
+P = v * pr_box_2in_dout(2) + (1.0 - v) * white_noise_2in_dout(2)
+P = np.ascontiguousarray(P.astype(np.float32))
+```
+
+The file also contains generalized PR, white-noise, and correlated-noise distributions for multi-output or multi-input scenarios.
+
+## 3. Apply a known wiring set
+
+```python
+from Distribution_distillation import (
+    build_multi_copy_Q_grouped,
+    pack_wirings_vector,
+    distill_to_P_grouped,
+)
+from Nonlocality_distillation import bell_value
+
+Q = build_multi_copy_Q_grouped(
+    n_copies=n_copies,
+    base=P,
+    identical=True,
+)
+
+bundle = pack_wirings_vector(
+    wirings,
+    alice_indices=[A0, A1],
+    bob_indices=[B0, B1],
+)
+
+P_out = distill_to_P_grouped(Q, bundle, normalize=True)
+
+print("Initial:", bell_value(P, which="chsh")["value"])
+print("Distilled:", bell_value(P_out, which="chsh")["value"])
+```
+
+For different boxes in the copies, use:
+
+```python
+Q = build_multi_copy_Q_grouped(
+    n_copies=3,
+    base=[P1, P2, P3],
+    identical=False,
+)
+```
+
+## 4. Search over the complete wiring library
+
+```python
+from Nonlocality_distillation import (
+    get_correlator_matrices,
+    chsh_all_maximizers,
+    cglmp_all_maximizers,
+)
+
+corr = get_correlator_matrices(Q, wirings)
+
+if wirings.shape[1] == 2:
+    best_value, wiring_sets = chsh_all_maximizers(corr, tol=0.0)
+else:
+    S_plus, S_minus = corr
+    best_value, wiring_sets = cglmp_all_maximizers(
+        S_plus,
+        S_minus,
+        tol=0.0,
+    )
+```
+
+For CHSH, every returned row is `[A0, A1, B0, B1]`.
+
+The correlator matrices scale as `N_wirings**2`, so exhaustive searches can require substantial memory.
+
+## 5. Iterate several candidate wiring sets
+
+```python
+from Nonlocality_distillation import iterate_best_binary_distillation
+
+candidate_sets = [
+    [A0_1, A1_1, B0_1, B1_1],
+    [A0_2, A1_2, B0_2, B1_2],
+]
+
+result = iterate_best_binary_distillation(
+    P,
+    candidate_sets,
+    n_copies=3,
+    wirings_library=wirings,
+    wiring_set_names=["protocol 1", "protocol 2"],
+    iteration_mode="all_distilled",   # or "one_distilled"
+    max_iterations=100,
+    improvement_tol=0.0,
+)
+
+print(result["final_value"])
+print(result["chosen_set_names"])
+print(result["value_history"])
+```
+
+At every round, the function evaluates all candidate sets and accepts only the one giving the largest strict CHSH increase.
+
+- `"all_distilled"` uses \(P_r^{\otimes K}\).
+- `"one_distilled"` uses one evolving box and \(K-1\) copies of the original box.
+
+## 6. Scan and plot a three-distribution family
+
+`Nonlocality_distillation_plots.py` scans
+
+```text
+P(eta,alpha)
+= eta*distributions[0]
++ alpha*distributions[1]
++ (1-eta-alpha)*distributions[2]
+```
+
+over `eta >= 0`, `alpha >= 0`, and `eta + alpha <= 1`.
+
+```python
+import numpy as np
+from Nonlocality_distillation_plots import (
+    scan_one_round_regions,
+    scan_communication_complexity_region,
+    plot_distillable_outer_bound,
+    plot_best_wiring_regions,
+    plot_communication_complexity_region,
+)
+
+distributions = np.stack([P_eta, P_alpha, P_remainder])
+
+one_round = scan_one_round_regions(
+    distributions,
+    candidate_sets,
+    n_copies=3,
+    wirings_library=wirings,
+    wiring_set_names=["protocol 1", "protocol 2"],
+    resolution=101,
+    improvement_tol=0.0,
+)
+
+plot_distillable_outer_bound(
+    scan_data=one_round,
+    save_path="distillable_region.png",
+)
+
+plot_best_wiring_regions(
+    scan_data=one_round,
+    save_path="best_wiring_region.png",
+)
+
+cc_scan = scan_communication_complexity_region(
+    distributions,
+    candidate_sets,
+    n_copies=3,
+    wirings_library=wirings,
+    wiring_set_names=["protocol 1", "protocol 2"],
+    resolution=101,
+    iteration_mode="all_distilled",
+    max_iterations=100,
+    improvement_tol=0.0,
+)
+
+plot_communication_complexity_region(
+    scan_data=cc_scan,
+    save_path="cc_region.png",
+)
+```
+
+The plots show:
+
+- `plot_distillable_outer_bound`: points where at least one set increases CHSH;
+- `plot_best_wiring_regions`: the best set among those that strictly improve CHSH;
+- `plot_communication_complexity_region`: points that initially or after iteration exceed
+  \(4\sqrt{2/3}\).
+
+Extract the points that cross the CC bound only after distillation with:
+
+```python
+mask = cc_scan["crosses_after_distillation"]
+
+cc_points = np.column_stack(
+    (
+        cc_scan["ETA"][mask],
+        cc_scan["ALPHA"][mask],
+    )
+)
+```
+
+`resolution` controls the grid density. A larger value gives smoother, more accurate boundaries but increases runtime.
+
+## 7. Sanity check
+
+Run:
+
+```bash
+python test_file.py
+```
+
+It verifies that copy-selection wirings reproduce the original Bell value and that the optimized value is not smaller than it.
+
